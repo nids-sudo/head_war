@@ -8,12 +8,32 @@
     tools:context=".MainActivity">
 
     <TextView
+        android:id="@+id/volumeMusiqueLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Ratio j'ai pas fait non plus ptdrr"
-        app:layout_constraintBottom_toBottomOf="parent"
+        android:layout_marginTop="144dp"
+        android:fontFamily="serif"
+        android:labelFor="@id/volumeMusique"
+        android:text="@string/volume_musique"
+        android:textColor="@color/black"
+        android:textSize="26sp"
+        android:textStyle="bold"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
+
+    <SeekBar
+        android:id="@+id/volumeMusique"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="24dp"
+        android:max="100"
+        android:progress="100"
+        android:progressTint="#FF00C3"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/volumeMusiqueLabel" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

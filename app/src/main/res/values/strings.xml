@@ -5,4 +5,5 @@
     <string name="btn_photos">Photos</string>
     <string name="btn_settings">Paramètres</string>
     <string name="camera_permission_denied">Permission caméra refusée</string>
+    <string name="volume_musique">Volume de la musique</string>
 </resources>
