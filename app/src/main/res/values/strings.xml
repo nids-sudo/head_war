@@ -1,3 +1,8 @@
 <resources>
-    <string name="app_name">head_war</string>
+    <string name="app_name">HEAD WAR</string>
+    <string name="title_head_war">HEAD WAR</string>
+    <string name="btn_play">Jouer</string>
+    <string name="btn_photos">Photos</string>
+    <string name="btn_settings">Paramètres</string>
+    <string name="camera_permission_denied">Permission caméra refusée</string>
 </resources>

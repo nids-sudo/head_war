@@ -1,6 +1,8 @@
 [versions]
 agp = "9.5.3"
-cameraxVersion = "1.4.1"
+cameraxVersion = "1.7.0"
+arcoreVersion = "1.57.0"
+sceneformVersion = "1.24.0"
 junit = "4.13.2"
 junitVersion = "1.1.5"
 espressoCore = "3.5.1"
@@ -11,6 +13,11 @@ constraintlayout = "2.1.4"
 
 [libraries]
 camera-core = { module = "androidx.camera:camera-core", version.ref = "cameraxVersion" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraxVersion" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraxVersion" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "cameraxVersion" }
+ar-core = { module = "com.google.ar:core", version.ref = "arcoreVersion" }
+sceneform = { module = "com.gorisse.thomas.sceneform:ux", version.ref = "sceneformVersion" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
@@ -21,4 +28,3 @@ constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayo
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-
