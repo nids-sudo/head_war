@@ -82,7 +82,8 @@ public class SelfieActivity extends AppCompatActivity {
 
                 imageCapture = new ImageCapture.Builder().build();
 
-                cameraProvider.unbindAll();
+                // Pas de unbindAll() : il débrancherait aussi la caméra du menu principal.
+                // CameraX libère tout seul la caméra frontale quand cette activité se ferme.
                 cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA,
                         preview, imageCapture);
             } catch (Exception e) {
