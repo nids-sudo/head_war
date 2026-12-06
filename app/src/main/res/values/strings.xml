@@ -6,4 +6,12 @@
     <string name="btn_settings">Paramètres</string>
     <string name="camera_permission_denied">Permission caméra refusée</string>
     <string name="volume_musique">Volume de la musique</string>
+    <string name="btn_valider">Valider</string>
+    <string name="btn_prendre_photo">Prendre une photo</string>
+    <string name="btn_capture">Photo</string>
+    <string name="galerie_permission_denied">Permission d\'accès aux photos refusée</string>
+    <string name="aucune_photo_choisie">Choisis d\'abord une photo</string>
+    <string name="photo_validee">Photo validée</string>
+    <string name="selfie_enregistre">Selfie enregistré</string>
+    <string name="selfie_erreur">Erreur lors de la prise de photo</string>
 </resources>

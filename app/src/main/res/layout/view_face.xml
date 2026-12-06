@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Proportions = visière de tete.glb (480 x 410 px, comme les PNG découpés dans PhotoActivity) -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/faceImageView"
+    android:layout_width="240dp"
+    android:layout_height="205dp"
+    android:scaleType="fitXY" />

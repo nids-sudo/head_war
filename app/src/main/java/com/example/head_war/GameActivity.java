@@ -1,5 +1,7 @@
 package com.example.head_war;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -10,6 +12,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 
+import com.google.android.filament.TransformManager;
+import com.google.android.filament.gltfio.FilamentAsset;
 import com.google.ar.core.Anchor;
 import com.google.ar.core.Frame;
 import com.google.ar.core.Pose;
@@ -20,7 +24,7 @@ import com.google.ar.sceneform.HitTestResult;
 import com.google.ar.sceneform.Node;
 import com.google.ar.sceneform.Scene;
 import com.google.ar.sceneform.collision.Ray;
-import com.google.ar.sceneform.collision.Sphere;
+import com.google.ar.sceneform.collision.Box;
 import com.google.ar.sceneform.math.Quaternion;
 import com.google.ar.sceneform.math.Vector3;
 import com.google.ar.sceneform.rendering.FixedWidthViewSizer;
@@ -33,7 +37,9 @@ import com.google.ar.sceneform.ux.ArFragment;
 import android.media.MediaPlayer;
 import android.content.SharedPreferences;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -48,17 +54,25 @@ public class GameActivity extends AppCompatActivity {
     // Fichier présent dans app/src/main/assets/
     private static final String MODEL_ASSET = "tete.glb";
     private static final float MODEL_SCALE = 0.15f;
-    private static final int MODEL_COUNT = 4;          // nombre de têtes
-    private static final float MIN_RADIUS = 1f;        // distance min autour de l'utilisateur (m)
-    private static final float MAX_RADIUS = 2f;        // distance max autour de l'utilisateur (m)
+    private static final int MODEL_COUNT = 5;          // nombre de têtes
+    private static final float MIN_RADIUS = 2.5f;        // distance min autour de l'utilisateur (m)
+    private static final float MAX_RADIUS = 3.5f;        // distance max autour de l'utilisateur (m)
     private static final float PHONE_HEIGHT = 1.4f;    // hauteur estimée du téléphone au-dessus du sol (m)
     private static final float MIN_HEIGHT = 1f;        // hauteur min des têtes au-dessus du sol (m)
     private static final float MAX_HEIGHT = 2f;        // hauteur max des têtes au-dessus du sol (m)
     private static final float HEALTH_BAR_HEIGHT = 0.25f; // hauteur de la barre au-dessus du centre de la tête (m)
     private static final float HEALTH_BAR_WIDTH = 0.3f;   // largeur de la barre dans le monde AR (m)
-    private static final float HIT_RADIUS = 0.25f;        // rayon de la hitbox d'une tête (m)
-    private static final float HIT_CENTER_Y = 0.1f;       // centre de la hitbox, un peu plus haut pour couvrir le flottement (m)
+    // Hitbox = boîte englobante exacte du modèle tete.glb (valeurs lues dans le fichier, en unités du modèle)
+    private static final Vector3 HITBOX_SIZE = new Vector3(1.805f, 2.1f, 1.113f);
+    private static final Vector3 HITBOX_CENTER = new Vector3(-0.0025f, -0.0050f, -0.0052f);
     private static final int DAMAGE = 10;                 // points de vie perdus par tir (vie max = 100, dans health_bar.xml)
+    private static final float ORBIT_SPEED = 22.5f;       // vitesse de rotation autour du joueur (degrés/s, 22.5 = 1 tour en 16 s)
+    // Visière noire de tete.glb, mesurée dans le modèle (unités du modèle, avant MODEL_SCALE) :
+    // creux de 1.23 x 1.05, centré en y = -0.325, fond incliné d'environ 10° (le bas est plus en retrait)
+    private static final float FACE_WIDTH = 1.23f;
+    private static final Vector3 FACE_CENTER = new Vector3(-0.003f, -0.325f, 0.205f);
+    private static final float FACE_TILT = 10f;              // inclinaison du visage autour de l'axe X (degrés)
+    private static final String MODEL_MESH_NAME = "geometry_0"; // nœud animé dans tete.glb
 
     private final Random random = new Random();
 
@@ -67,12 +81,20 @@ public class GameActivity extends AppCompatActivity {
     private final List<RenderableInstance> instancesToAnimate = new ArrayList<>();
     private boolean isModelPlaced = false;
 
-    // Barre de vie de chaque tête, retrouvée via l'AnchorNode de la tête (= casqueNode.getParent())
+    // Pivot invisible placé sur le joueur : toutes les têtes y sont attachées et tournent avec lui
+    private Node pivotNode;
+    private float orbitAngle = 0f;
+
+    // Barre de vie de chaque tête, retrouvée via le nœud parent de la tête (= casqueNode.getParentNode())
     private final Map<Node, ProgressBar> healthBars = new HashMap<>();
     private final List<Node> healthBarNodes = new ArrayList<>();
 
     // Toutes les têtes (casqueNode) présentes dans la scène, pour savoir si un tir en touche une
     private final Set<Node> casqueNodes = new HashSet<>();
+
+    // Visage de chaque tête -> instance du modèle dont il doit suivre l'animation
+    private final Map<Node, RenderableInstance> faceNodes = new HashMap<>();
+    private final float[] meshTransform = new float[16];
 
     // Viseur : crosshairg par défaut, crosshair quand il vise une tête
     private ImageView crosshair;
@@ -131,6 +153,11 @@ public class GameActivity extends AppCompatActivity {
                         tryStartAnimations(); // l'animation peut n'être prête qu'après quelques frames
                         faceHealthBarsToCamera(arSceneView.getScene().getCamera().getWorldPosition());
                         updateCrosshair();
+                        followModelAnimation();
+
+                        // Fait tourner le pivot (et donc toutes les têtes) autour de l'axe vertical
+                        orbitAngle = (orbitAngle + ORBIT_SPEED * frameTime.getDeltaSeconds()) % 360f;
+                        pivotNode.setLocalRotation(Quaternion.axisAngle(Vector3.up(), orbitAngle));
                         return;
                     }
                     if (casqueRenderable == null) return;
@@ -144,6 +171,19 @@ public class GameActivity extends AppCompatActivity {
                         Vector3 user = arSceneView.getScene().getCamera().getWorldPosition();
                         float floorY = user.y - PHONE_HEIGHT;
 
+                        // 1. Ancre à la position de départ du joueur (sans rotation = axe Y vertical)
+                        Anchor anchor = session.createAnchor(Pose.makeTranslation(user.x, user.y, user.z));
+                        AnchorNode anchorNode = new AnchorNode(anchor);
+                        anchorNode.setParent(arSceneView.getScene());
+
+                        // 2. Pivot central invisible
+                        pivotNode = new Node();
+                        pivotNode.setParent(anchorNode);
+
+                        // Charge tous les visages détourés et mélange leur ordre
+                        List<Bitmap> faceBitmaps = loadFaceBitmaps();
+                        Collections.shuffle(faceBitmaps, random);
+
                         for (int i = 0; i < MODEL_COUNT; i++) {
                             // Position aléatoire autour de l'utilisateur
                             double angle = random.nextDouble() * 2 * Math.PI;
@@ -152,13 +192,13 @@ public class GameActivity extends AppCompatActivity {
                             float z = user.z + distance * (float) Math.sin(angle);
                             float y = floorY + MIN_HEIGHT + random.nextFloat() * (MAX_HEIGHT - MIN_HEIGHT);
 
-                            // Une ancre par tête, sans rotation = tête droite
-                            Anchor anchor = session.createAnchor(Pose.makeTranslation(x, y, z));
-                            AnchorNode anchorNode = new AnchorNode(anchor);
-                            anchorNode.setParent(arSceneView.getScene());
+                            // 3. Nœud de la tête attaché au pivot (regroupe la tête et sa barre de vie)
+                            Node headNode = new Node();
+                            headNode.setParent(pivotNode);
+                            headNode.setLocalPosition(new Vector3(x - user.x, y - user.y, z - user.z));
 
                             Node casqueNode = new Node();
-                            casqueNode.setParent(anchorNode);
+                            casqueNode.setParent(headNode);
                             casqueNode.setLocalScale(new Vector3(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE));
 
                             // Tourner la tête vers l'utilisateur (horizontalement)
@@ -171,13 +211,17 @@ public class GameActivity extends AppCompatActivity {
                                 instancesToAnimate.add(instance);
                             }
 
-                            // Hitbox sphérique. Les valeurs sont en coordonnées locales, donc multipliées
-                            // par l'échelle du nœud : on divise par MODEL_SCALE pour obtenir des mètres réels.
-                            casqueNode.setCollisionShape(new Sphere(HIT_RADIUS / MODEL_SCALE,
-                                    new Vector3(0f, HIT_CENTER_Y / MODEL_SCALE, 0f)));
+                            // Hitbox de la taille exacte du casque (en coordonnées du modèle :
+                            // l'échelle MODEL_SCALE du nœud lui est appliquée automatiquement)
+                            casqueNode.setCollisionShape(new Box(HITBOX_SIZE, HITBOX_CENTER));
                             casqueNodes.add(casqueNode);
 
-                            addHealthBar(anchorNode);
+                            // Attribue un visage à chaque casque (boucle sur la liste s'il y a moins de photos que de têtes)
+                            if (!faceBitmaps.isEmpty()) {
+                                addFaceToCasque(casqueNode, instance, faceBitmaps.get(i % faceBitmaps.size()));
+                            }
+
+                            addHealthBar(headNode);
                         }
 
                         isModelPlaced = true;
@@ -192,16 +236,20 @@ public class GameActivity extends AppCompatActivity {
         Node casqueNode = getTargetedCasqueNode();
         if (casqueNode == null) return;
 
-        ProgressBar healthBar = healthBars.get(casqueNode.getParentNode());
-        if (healthBar != null) {
-            healthBar.setProgress(healthBar.getProgress() - DAMAGE); // ne descend jamais sous 0
-        }
+        Node headNode = casqueNode.getParentNode();
+        ProgressBar healthBar = healthBars.get(headNode);
+        if (healthBar == null) return;
 
-        // Exemple pour détruire la cible quand elle n'a plus de vie :
-        // if (healthBar != null && healthBar.getProgress() == 0) {
-        //     casqueNodes.remove(casqueNode);
-        //     casqueNode.getParentNode().setParent(null); // retire l'ancre : tête + barre de vie
-        // }
+        healthBar.setProgress(healthBar.getProgress() - DAMAGE); // ne descend jamais sous 0
+
+        // Plus de vie : on détruit la cible (tête + barre de vie)
+        if (healthBar.getProgress() == 0) {
+            casqueNodes.remove(casqueNode);
+            healthBars.remove(headNode);
+            healthBarNodes.removeIf(barNode -> barNode.getParentNode() == headNode);
+            faceNodes.keySet().removeIf(faceNode -> faceNode.getParentNode() == casqueNode);
+            headNode.setParent(null);
+        }
     }
 
     /** Change l'image du viseur selon qu'il vise une tête ou non (appelé à chaque frame). */
@@ -237,6 +285,86 @@ public class GameActivity extends AppCompatActivity {
             node = node.getParentNode();
         }
         return null;
+    }
+
+    /** Charge tous les PNG détourés depuis files/faces/, ou une image par défaut si aucun n'a été choisi. */
+    private List<Bitmap> loadFaceBitmaps() {
+        List<Bitmap> bitmaps = new ArrayList<>();
+        File facesDir = new File(getFilesDir(), "faces");
+        File[] files = facesDir.listFiles();
+
+        if (files != null) {
+            for (File file : files) {
+                Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
+                if (bmp != null) bitmaps.add(bmp);
+            }
+        }
+
+        // Image de secours si le joueur lance la partie sans avoir validé de photo
+        if (bitmaps.isEmpty()) {
+            Bitmap fallback = BitmapFactory.decodeResource(getResources(), R.drawable.crosshair);
+            if (fallback != null) bitmaps.add(fallback);
+        }
+        return bitmaps;
+    }
+
+    /**
+     * Fait suivre à chaque visage l'animation Blender du casque : on lit, dans Filament, le déplacement
+     * actuel du nœud animé du modèle et on l'applique au visage.
+     */
+    private void followModelAnimation() {
+        for (Map.Entry<Node, RenderableInstance> entry : faceNodes.entrySet()) {
+            FilamentAsset asset = entry.getValue().getFilamentAsset();
+            if (asset == null) continue;
+
+            int meshEntity = asset.getFirstEntityByName(MODEL_MESH_NAME);
+            if (meshEntity == 0) continue;
+
+            TransformManager tm = asset.getEngine().getTransformManager();
+            tm.getTransform(tm.getInstance(meshEntity), meshTransform);
+
+            // meshTransform[12..14] = translation actuelle du mesh due à l'animation
+            entry.getKey().setLocalPosition(new Vector3(
+                    FACE_CENTER.x + meshTransform[12],
+                    FACE_CENTER.y + meshTransform[13],
+                    FACE_CENTER.z + meshTransform[14]));
+        }
+    }
+
+    /**
+     * Colle le visage détouré dans la visière de casqueNode.
+     * Attaché à casqueNode pour hériter de son orientation et de son échelle MODEL_SCALE.
+     */
+    private void addFaceToCasque(Node casqueNode, RenderableInstance instance, Bitmap faceBitmap) {
+        if (faceBitmap == null) return;
+
+        ViewRenderable.builder()
+                .setView(this, R.layout.view_face)
+                .setSizer(new FixedWidthViewSizer(FACE_WIDTH))
+                // Le centre de l'image est placé sur le centre de la visière
+                .setVerticalAlignment(ViewRenderable.VerticalAlignment.CENTER)
+                .setHorizontalAlignment(ViewRenderable.HorizontalAlignment.CENTER)
+                .build()
+                .thenAccept(viewRenderable -> {
+                    viewRenderable.setShadowCaster(false);
+                    viewRenderable.setShadowReceiver(false);
+                    viewRenderable.setCollisionShape(null); // Ne perturbe pas la Box hitbox
+
+                    ImageView faceView = (ImageView) viewRenderable.getView();
+                    faceView.setImageBitmap(faceBitmap);
+
+                    Node faceNode = new Node();
+                    faceNode.setParent(casqueNode);
+                    faceNode.setLocalPosition(FACE_CENTER);
+                    faceNode.setLocalRotation(Quaternion.axisAngle(Vector3.right(), FACE_TILT));
+                    faceNode.setRenderable(viewRenderable);
+
+                    if (instance != null) faceNodes.put(faceNode, instance);
+                })
+                .exceptionally(throwable -> {
+                    Log.e(TAG, "Erreur création visage", throwable);
+                    return null;
+                });
     }
 
     /**

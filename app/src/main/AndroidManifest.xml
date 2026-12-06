@@ -9,6 +9,12 @@
         android:name="android.hardware.camera.ar"
         android:required="true" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Lecture de la galerie photo -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <application
         android:allowBackup="true"
@@ -43,6 +49,9 @@
             android:exported="false" />
         <activity
             android:name=".PhotoActivity"
+            android:exported="false" />
+        <activity
+            android:name=".SelfieActivity"
             android:exported="false" />
     </application>
 
