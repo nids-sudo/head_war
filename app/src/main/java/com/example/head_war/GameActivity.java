@@ -3,8 +3,11 @@ package com.example.head_war;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.MotionEvent;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+
 
 import com.google.ar.core.Anchor;
 import com.google.ar.core.Frame;
@@ -12,18 +15,30 @@ import com.google.ar.core.Pose;
 import com.google.ar.core.Session;
 import com.google.ar.core.TrackingState;
 import com.google.ar.sceneform.AnchorNode;
+import com.google.ar.sceneform.HitTestResult;
 import com.google.ar.sceneform.Node;
+import com.google.ar.sceneform.Scene;
+import com.google.ar.sceneform.collision.Ray;
+import com.google.ar.sceneform.collision.Sphere;
+import com.google.ar.sceneform.math.Quaternion;
 import com.google.ar.sceneform.math.Vector3;
+import com.google.ar.sceneform.rendering.FixedWidthViewSizer;
 import com.google.ar.sceneform.rendering.ModelRenderable;
 import com.google.ar.sceneform.rendering.RenderableInstance;
+import com.google.ar.sceneform.rendering.ViewRenderable;
 import com.google.ar.sceneform.ux.ArFragment;
+
 //pour la musique
 import android.media.MediaPlayer;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 public class GameActivity extends AppCompatActivity {
 
@@ -38,6 +53,10 @@ public class GameActivity extends AppCompatActivity {
     private static final float PHONE_HEIGHT = 1.4f;    // hauteur estimée du téléphone au-dessus du sol (m)
     private static final float MIN_HEIGHT = 1f;        // hauteur min des têtes au-dessus du sol (m)
     private static final float MAX_HEIGHT = 2f;        // hauteur max des têtes au-dessus du sol (m)
+    private static final float HEALTH_BAR_HEIGHT = 0.25f; // hauteur de la barre au-dessus du centre de la tête (m)
+    private static final float HEALTH_BAR_WIDTH = 0.3f;   // largeur de la barre dans le monde AR (m)
+    private static final float HIT_RADIUS = 0.25f;        // rayon de la hitbox d'une tête (m)
+    private static final float HIT_CENTER_Y = 0.1f;       // centre de la hitbox, un peu plus haut pour couvrir le flottement (m)
 
     private final Random random = new Random();
 
@@ -45,6 +64,13 @@ public class GameActivity extends AppCompatActivity {
     private ModelRenderable casqueRenderable;
     private final List<RenderableInstance> instancesToAnimate = new ArrayList<>();
     private boolean isModelPlaced = false;
+
+    // Barre de vie de chaque tête, retrouvée via l'AnchorNode de la tête (= casqueNode.getParent())
+    private final Map<Node, ProgressBar> healthBars = new HashMap<>();
+    private final List<Node> healthBarNodes = new ArrayList<>();
+
+    // Toutes les têtes (casqueNode) présentes dans la scène, pour savoir si un tir en touche une
+    private final Set<Node> casqueNodes = new HashSet<>();
 
     //lecteur de musique
     private MediaPlayer mediaPlayer;
@@ -84,9 +110,17 @@ public class GameActivity extends AppCompatActivity {
             // Les plans détectés (sol, tables) n'affichent plus d'ombres
             arSceneView.getPlaneRenderer().setShadowReceiver(false);
 
+            // Un tir à chaque appui sur l'écran
+            arSceneView.getScene().addOnPeekTouchListener((hitTestResult, motionEvent) -> {
+                if (motionEvent.getAction() == MotionEvent.ACTION_DOWN) {
+                    tirer();
+                }
+            });
+
             arSceneView.getScene().addOnUpdateListener(frameTime -> {
                     if (isModelPlaced) {
                         tryStartAnimations(); // l'animation peut n'être prête qu'après quelques frames
+                        faceHealthBarsToCamera(arSceneView.getScene().getCamera().getWorldPosition());
                         return;
                     }
                     if (casqueRenderable == null) return;
@@ -126,6 +160,14 @@ public class GameActivity extends AppCompatActivity {
                                 disableShadows(instance);
                                 instancesToAnimate.add(instance);
                             }
+
+                            // Hitbox sphérique. Les valeurs sont en coordonnées locales, donc multipliées
+                            // par l'échelle du nœud : on divise par MODEL_SCALE pour obtenir des mètres réels.
+                            casqueNode.setCollisionShape(new Sphere(HIT_RADIUS / MODEL_SCALE,
+                                    new Vector3(0f, HIT_CENTER_Y / MODEL_SCALE, 0f)));
+                            casqueNodes.add(casqueNode);
+
+                            addHealthBar(anchorNode);
                         }
 
                         isModelPlaced = true;
@@ -133,6 +175,81 @@ public class GameActivity extends AppCompatActivity {
                     }
             });
         });
+    }
+
+    /** Tire un rayon depuis le viseur (centre de l'écran) et vérifie s'il touche une tête. */
+    private void tirer() {
+        Scene scene = arFragment.getArSceneView().getScene();
+
+        // Coordonnées exactes du centre de l'écran (position du viseur)
+        float centerX = arFragment.getArSceneView().getWidth() / 2f;
+        float centerY = arFragment.getArSceneView().getHeight() / 2f;
+
+        // Projette un rayon 3D depuis la caméra à travers le centre de l'écran
+        Ray ray = scene.getCamera().screenPointToRay(centerX, centerY);
+
+        // Objet 3D le plus proche touché par le rayon
+        HitTestResult result = scene.hitTest(ray, false);
+        Node casqueNode = findCasqueNode(result.getNode());
+
+        if (casqueNode != null) {
+            Toast.makeText(this, "Touché !", Toast.LENGTH_SHORT).show();
+
+            // Exemple pour détruire la cible :
+            // casqueNodes.remove(casqueNode);
+            // casqueNode.getParentNode().setParent(null); // retire l'ancre : tête + barre de vie
+        }
+    }
+
+    /** Remonte depuis le nœud touché jusqu'à trouver la tête (casqueNode) à laquelle il appartient. */
+    private Node findCasqueNode(Node hitNode) {
+        Node node = hitNode;
+        while (node != null) {
+            if (casqueNodes.contains(node)) return node;
+            node = node.getParentNode();
+        }
+        return null;
+    }
+
+    /**
+     * Crée une barre de vie (layout health_bar.xml) au-dessus d'une tête.
+     * Elle est attachée à l'AnchorNode (non réduit) et pas à casqueNode : sinon l'échelle 0.15
+     * de la tête réduirait aussi la barre et sa position.
+     */
+    private void addHealthBar(Node parent) {
+        ViewRenderable.builder()
+                .setView(this, R.layout.health_bar)
+                .setSizer(new FixedWidthViewSizer(HEALTH_BAR_WIDTH))
+                .build()
+                .thenAccept(viewRenderable -> {
+                    // Pas d'ombres ni de hitbox sur la barre de vie
+                    viewRenderable.setShadowCaster(false);
+                    viewRenderable.setShadowReceiver(false);
+                    viewRenderable.setCollisionShape(null);
+
+                    // La racine de health_bar.xml est directement la ProgressBar
+                    ProgressBar healthBar = (ProgressBar) viewRenderable.getView();
+
+                    Node healthBarNode = new Node();
+                    healthBarNode.setParent(parent);
+                    healthBarNode.setLocalPosition(new Vector3(0f, HEALTH_BAR_HEIGHT, 0f));
+                    healthBarNode.setRenderable(viewRenderable);
+
+                    healthBars.put(parent, healthBar);
+                    healthBarNodes.add(healthBarNode);
+                })
+                .exceptionally(throwable -> {
+                    Log.e(TAG, "Erreur création barre de vie", throwable);
+                    return null;
+                });
+    }
+
+    /** Oriente chaque barre de vie vers la caméra (évite l'effet miroir sur les ViewRenderable). */
+    private void faceHealthBarsToCamera(Vector3 cameraPos) {
+        for (Node healthBarNode : healthBarNodes) {
+            Vector3 direction = Vector3.subtract(healthBarNode.getWorldPosition(), cameraPos);
+            healthBarNode.setWorldRotation(Quaternion.lookRotation(direction, Vector3.up()));
+        }
     }
 
     private void disableShadows(RenderableInstance instance) {
