@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MotionEvent;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
@@ -49,7 +50,7 @@ public class GameActivity extends AppCompatActivity {
     private static final float MODEL_SCALE = 0.15f;
     private static final int MODEL_COUNT = 4;          // nombre de têtes
     private static final float MIN_RADIUS = 1f;        // distance min autour de l'utilisateur (m)
-    private static final float MAX_RADIUS = 3f;        // distance max autour de l'utilisateur (m)
+    private static final float MAX_RADIUS = 2f;        // distance max autour de l'utilisateur (m)
     private static final float PHONE_HEIGHT = 1.4f;    // hauteur estimée du téléphone au-dessus du sol (m)
     private static final float MIN_HEIGHT = 1f;        // hauteur min des têtes au-dessus du sol (m)
     private static final float MAX_HEIGHT = 2f;        // hauteur max des têtes au-dessus du sol (m)
@@ -57,6 +58,7 @@ public class GameActivity extends AppCompatActivity {
     private static final float HEALTH_BAR_WIDTH = 0.3f;   // largeur de la barre dans le monde AR (m)
     private static final float HIT_RADIUS = 0.25f;        // rayon de la hitbox d'une tête (m)
     private static final float HIT_CENTER_Y = 0.1f;       // centre de la hitbox, un peu plus haut pour couvrir le flottement (m)
+    private static final int DAMAGE = 10;                 // points de vie perdus par tir (vie max = 100, dans health_bar.xml)
 
     private final Random random = new Random();
 
@@ -72,6 +74,10 @@ public class GameActivity extends AppCompatActivity {
     // Toutes les têtes (casqueNode) présentes dans la scène, pour savoir si un tir en touche une
     private final Set<Node> casqueNodes = new HashSet<>();
 
+    // Viseur : crosshairg par défaut, crosshair quand il vise une tête
+    private ImageView crosshair;
+    private boolean isAimingAtHead = false;
+
     //lecteur de musique
     private MediaPlayer mediaPlayer;
 
@@ -85,6 +91,9 @@ public class GameActivity extends AppCompatActivity {
         if(mediaPlayer != null){
             mediaPlayer.setLooping(true);
         }
+
+        crosshair = findViewById(R.id.crosshair);
+        crosshair.setImageResource(R.drawable.crosshairg);
 
         arFragment = (ArFragment) getSupportFragmentManager().findFragmentById(R.id.arFragment);
         if (arFragment == null) return;
@@ -121,6 +130,7 @@ public class GameActivity extends AppCompatActivity {
                     if (isModelPlaced) {
                         tryStartAnimations(); // l'animation peut n'être prête qu'après quelques frames
                         faceHealthBarsToCamera(arSceneView.getScene().getCamera().getWorldPosition());
+                        updateCrosshair();
                         return;
                     }
                     if (casqueRenderable == null) return;
@@ -177,8 +187,34 @@ public class GameActivity extends AppCompatActivity {
         });
     }
 
-    /** Tire un rayon depuis le viseur (centre de l'écran) et vérifie s'il touche une tête. */
+    /** Tir : enlève DAMAGE points de vie à la tête visée. */
     private void tirer() {
+        Node casqueNode = getTargetedCasqueNode();
+        if (casqueNode == null) return;
+
+        ProgressBar healthBar = healthBars.get(casqueNode.getParentNode());
+        if (healthBar != null) {
+            healthBar.setProgress(healthBar.getProgress() - DAMAGE); // ne descend jamais sous 0
+        }
+
+        // Exemple pour détruire la cible quand elle n'a plus de vie :
+        // if (healthBar != null && healthBar.getProgress() == 0) {
+        //     casqueNodes.remove(casqueNode);
+        //     casqueNode.getParentNode().setParent(null); // retire l'ancre : tête + barre de vie
+        // }
+    }
+
+    /** Change l'image du viseur selon qu'il vise une tête ou non (appelé à chaque frame). */
+    private void updateCrosshair() {
+        boolean aiming = getTargetedCasqueNode() != null;
+        if (aiming != isAimingAtHead) { // ne change l'image que si l'état change
+            isAimingAtHead = aiming;
+            crosshair.setImageResource(aiming ? R.drawable.crosshair : R.drawable.crosshairg);
+        }
+    }
+
+    /** Lance un rayon depuis le viseur (centre de l'écran) et renvoie la tête touchée, ou null. */
+    private Node getTargetedCasqueNode() {
         Scene scene = arFragment.getArSceneView().getScene();
 
         // Coordonnées exactes du centre de l'écran (position du viseur)
@@ -190,15 +226,7 @@ public class GameActivity extends AppCompatActivity {
 
         // Objet 3D le plus proche touché par le rayon
         HitTestResult result = scene.hitTest(ray, false);
-        Node casqueNode = findCasqueNode(result.getNode());
-
-        if (casqueNode != null) {
-            Toast.makeText(this, "Touché !", Toast.LENGTH_SHORT).show();
-
-            // Exemple pour détruire la cible :
-            // casqueNodes.remove(casqueNode);
-            // casqueNode.getParentNode().setParent(null); // retire l'ancre : tête + barre de vie
-        }
+        return findCasqueNode(result.getNode());
     }
 
     /** Remonte depuis le nœud touché jusqu'à trouver la tête (casqueNode) à laquelle il appartient. */
