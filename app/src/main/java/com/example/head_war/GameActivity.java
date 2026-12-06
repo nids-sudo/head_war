@@ -17,6 +17,9 @@ import com.google.ar.sceneform.math.Vector3;
 import com.google.ar.sceneform.rendering.ModelRenderable;
 import com.google.ar.sceneform.rendering.RenderableInstance;
 import com.google.ar.sceneform.ux.ArFragment;
+//pour la musique
+import android.media.MediaPlayer;
+import android.content.SharedPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,10 +46,19 @@ public class GameActivity extends AppCompatActivity {
     private final List<RenderableInstance> instancesToAnimate = new ArrayList<>();
     private boolean isModelPlaced = false;
 
+    //lecteur de musique
+    private MediaPlayer mediaPlayer;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.game_activity);
+        //chargement du fichier
+        mediaPlayer = MediaPlayer.create(this, R.raw.music_game);
+        //loop la musique si elle existe
+        if(mediaPlayer != null){
+            mediaPlayer.setLooping(true);
+        }
 
         arFragment = (ArFragment) getSupportFragmentManager().findFragmentById(R.id.arFragment);
         if (arFragment == null) return;
@@ -139,5 +151,37 @@ public class GameActivity extends AppCompatActivity {
                 Log.d(TAG, "Animation démarrée");
             }
         }
+    }
+    //lance la musique quand ecran est actif
+    @Override
+    public void onResume(){
+        super.onResume();
+        if(mediaPlayer != null){
+            //lit le volume enregistre dans Parametres
+            SharedPreferences preferences =getSharedPreferences("audio",MODE_PRIVATE);
+            int volumeEnregistre = preferences.getInt("volume_musique",100);
+            //convertit val du curseur vers volume du mediaPlayer
+            float volume = volumeEnregistre/100f;
+            mediaPlayer.setVolume(volume,volume);
+
+            mediaPlayer.start();
+        }
+    }
+    // met pause quand l'ecran du jeu n'est plus au premier plan
+    @Override
+    public void onPause(){
+        super.onPause();
+        if(mediaPlayer != null && mediaPlayer.isPlaying()){
+            mediaPlayer.pause();
+        }
+    }
+    //release les ressources du lecteur quand Android detruit l'ecran du jeu
+    @Override
+    protected void onDestroy(){
+        if(mediaPlayer != null){
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
+        super.onDestroy();
     }
 }
