@@ -40,6 +40,8 @@ import com.google.ar.sceneform.rendering.ViewRenderable;
 import com.google.ar.sceneform.ux.ArFragment;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -56,6 +58,8 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
 
     // Fichier présent dans app/src/main/assets/
     private static final String MODEL_ASSET = "tete.glb";
+    // Visage par défaut (app/src/main/assets/) quand aucune photo n'a été validée
+    private static final String DEFAULT_FACE_ASSET = "alien.jpg";
     private static final float MODEL_SCALE = 0.15f;
     private static final int MODEL_COUNT = 5;          // nombre de têtes
     private static final float MIN_RADIUS = 2.5f;        // distance min autour de l'utilisateur (m)
@@ -79,6 +83,8 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     // Téléphone "à plat" : la gravité (9.81 m/s²) est presque entièrement sur l'axe Z de l'écran
     // (9.3 = moins d'environ 18° d'inclinaison, écran vers le haut ou vers le bas)
     private static final float FLAT_THRESHOLD = 9.3f;
+    // Le téléphone doit rester à plat pendant 2 s avant de mettre en pause (évite les fausses détections)
+    private static final long FLAT_DURATION_NS = 2_000_000_000L;
 
     private final Random random = new Random();
 
@@ -111,6 +117,8 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     private Sensor accelerometer;
     // false tant que le téléphone n'a pas été relevé : évite de remettre en pause dès le retour en jeu
     private boolean pauseArmed = false;
+    // Instant (en ns, horloge du capteur) où le téléphone a été posé à plat, 0 s'il ne l'est pas
+    private long flatSince = 0;
     //Gestion des SFX
     private SoundPool soundPool;
     private int sonTir;
@@ -332,10 +340,13 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
             }
         }
 
-        // Image de secours si le joueur lance la partie sans avoir validé de photo
+        // Image par défaut (assets/alien.jpg) si le joueur lance la partie sans avoir validé de photo
         if (bitmaps.isEmpty()) {
-            Bitmap fallback = BitmapFactory.decodeResource(getResources(), R.drawable.crosshair);
-            if (fallback != null) bitmaps.add(fallback);
+            try (InputStream in = getAssets().open(DEFAULT_FACE_ASSET)) {
+                bitmaps.add(PhotoActivity.decouperVisiere(BitmapFactory.decodeStream(in)));
+            } catch (IOException e) {
+                Log.e(TAG, "Impossible de charger " + DEFAULT_FACE_ASSET, e);
+            }
         }
         return bitmaps;
     }
@@ -465,6 +476,7 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
 
         // Écoute l'accéléromètre seulement quand le jeu est visible (économise la batterie)
         pauseArmed = false;
+        flatSince = 0;
         if (accelerometer != null) {
             sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
         }
@@ -484,9 +496,16 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
 
         if (!aPlat) {
             pauseArmed = true; // le téléphone est relevé : la prochaine mise à plat mettra en pause
+            flatSince = 0;     // on remet le chrono à zéro
         } else if (pauseArmed) {
-            pauseArmed = false;
-            startActivity(new Intent(this, PauseActivity.class));
+            if (flatSince == 0) {
+                flatSince = event.timestamp; // début de la mise à plat
+            } else if (event.timestamp - flatSince >= FLAT_DURATION_NS) {
+                // À plat sans interruption depuis 2 s : pause
+                pauseArmed = false;
+                flatSince = 0;
+                startActivity(new Intent(this, PauseActivity.class));
+            }
         }
     }
 

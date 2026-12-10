@@ -170,6 +170,19 @@ public class PhotoActivity extends AppCompatActivity {
             // 2. Corriger la rotation EXIF des photos prises au smartphone
             raw = fixExifRotation(imageUri, raw);
 
+            // 3 et 4. Recadrage + découpe à la forme de la visière
+            return decouperVisiere(raw);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /**
+     * Recadre une image au centre aux proportions de la visière, puis la découpe à sa forme
+     * (fond transparent). Statique pour être aussi utilisée par GameActivity (image par défaut).
+     */
+    static Bitmap decouperVisiere(Bitmap raw) {
             // 3. Recadrer au centre avec les proportions de la visière (FACE_W / FACE_H)
             float ratio = (float) FACE_W / FACE_H;
             int cropW = raw.getWidth();
@@ -193,17 +206,13 @@ public class PhotoActivity extends AppCompatActivity {
             canvas.drawBitmap(scaled, 0f, 0f, paint);
 
             return output;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return null;
-        }
     }
 
     /**
      * Forme de la visière noire du casque (mesurée sur tete.glb) :
      * haut légèrement bombé avec coins arrondis, côtés droits, bas en U.
      */
-    private Path visorPath(float w, float h) {
+    private static Path visorPath(float w, float h) {
         Path path = new Path();
         path.moveTo(0f, 0.16f * h);
         path.quadTo(0f, 0.04f * h, 0.08f * w, 0.04f * h);           // coin haut gauche
