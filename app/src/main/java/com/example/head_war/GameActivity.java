@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import android.media.SoundPool;
 
 public class GameActivity extends AppCompatActivity implements SensorEventListener {
 
@@ -109,12 +110,24 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     private Sensor accelerometer;
     // false tant que le téléphone n'a pas été relevé : évite de remettre en pause dès le retour en jeu
     private boolean pauseArmed = false;
+    //Gestion des SFX
+    private SoundPool soundPool;
+    private int sonTir;
+    private boolean sonPret = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.game_activity);
-
+        //jusqu'a 5 sons simultanés
+        soundPool = new SoundPool.Builder().setMaxStreams(5).build();
+        //Verification si le sfx est chargé
+        soundPool.setOnLoadCompleteListener((pool,id,status)->{
+            if(id == sonTir && status ==0){
+                sonPret = true;
+            }
+        });
+        sonTir  = soundPool.load(this,R.raw.shoot_sfx,1);
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
 
@@ -239,6 +252,10 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
 
     /** Tir : enlève DAMAGE points de vie à la tête visée. */
     private void tirer() {
+        //Joue le sfx
+        if(sonPret){
+            soundPool.play(sonTir,1f,1f,1,0,1f);
+        }
         Node casqueNode = getTargetedCasqueNode();
         if (casqueNode == null) return;
 
@@ -471,6 +488,11 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     // Arrête le service (et libère le lecteur) quand la partie est fermée
     @Override
     protected void onDestroy(){
+        //libère le sfx
+        if(soundPool != null){
+            soundPool.release();
+            soundPool = null;
+        }
         stopService(new Intent(this, MusicService.class));
         super.onDestroy();
     }
