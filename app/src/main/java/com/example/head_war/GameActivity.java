@@ -1,5 +1,6 @@
 package com.example.head_war;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -272,6 +273,14 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
             healthBarNodes.removeIf(barNode -> barNode.getParentNode() == headNode);
             faceNodes.keySet().removeIf(faceNode -> faceNode.getParentNode() == casqueNode);
             headNode.setParent(null);
+            if(casqueNodes.isEmpty()){
+                new AlertDialog.Builder(this)
+                        .setTitle("VICTOIRE !")
+                        .setMessage("Tu as éliminé toutes les têtes")
+                        .setPositiveButton("Retour au menu",((dialog, which) -> finish()))
+                        .setCancelable(false)
+                        .show();
+            }
         }
     }
 
