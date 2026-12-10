@@ -28,7 +28,9 @@ import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.ImageView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.os.BundleCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -43,6 +45,9 @@ public class PhotoActivity extends AppCompatActivity {
     // Taille du visage découpé = proportions de la visière noire de tete.glb (1.23 x 1.05 unités)
     private static final int FACE_W = 480;
     private static final int FACE_H = 410;
+
+    // Clé de sauvegarde de la sélection (rotation de l'écran, activité tuée en arrière-plan)
+    private static final String KEY_SELECTION = "photos_choisies";
 
     // Permission de lecture des photos (son nom a changé à partir d'Android 13)
     private static final String PERMISSION = Build.VERSION.SDK_INT >= 33
@@ -59,6 +64,12 @@ public class PhotoActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.photo_activity);
 
+        // Restaure les photos sélectionnées avant la recréation de l'activité
+        if (savedInstanceState != null) {
+            ArrayList<Uri> sauvegarde = BundleCompat.getParcelableArrayList(savedInstanceState, KEY_SELECTION, Uri.class);
+            if (sauvegarde != null) photosChoisies.addAll(sauvegarde);
+        }
+
         galerie = findViewById(R.id.galerie);
         adapter = new GalerieAdapter();
         galerie.setAdapter(adapter);
@@ -71,6 +82,13 @@ public class PhotoActivity extends AppCompatActivity {
         });
 
         requestPermissions(new String[]{PERMISSION}, 0);
+    }
+
+    // Sauvegarde la sélection avant que l'activité soit détruite (rotation, manque de mémoire...)
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putParcelableArrayList(KEY_SELECTION, new ArrayList<>(photosChoisies));
     }
 
     // Réponse à la demande d'autorisation

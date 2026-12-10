@@ -1,7 +1,12 @@
 package com.example.head_war;
 
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -33,10 +38,6 @@ import com.google.ar.sceneform.rendering.RenderableInstance;
 import com.google.ar.sceneform.rendering.ViewRenderable;
 import com.google.ar.sceneform.ux.ArFragment;
 
-//pour la musique
-import android.media.MediaPlayer;
-import android.content.SharedPreferences;
-
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,7 +48,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-public class GameActivity extends AppCompatActivity {
+public class GameActivity extends AppCompatActivity implements SensorEventListener {
 
     private static final String TAG = "GameActivity";
 
@@ -73,6 +74,9 @@ public class GameActivity extends AppCompatActivity {
     private static final Vector3 FACE_CENTER = new Vector3(-0.003f, -0.325f, 0.205f);
     private static final float FACE_TILT = 10f;              // inclinaison du visage autour de l'axe X (degrés)
     private static final String MODEL_MESH_NAME = "geometry_0"; // nœud animé dans tete.glb
+    // Téléphone "à plat" : la gravité (9.81 m/s²) est presque entièrement sur l'axe Z de l'écran
+    // (9.3 = moins d'environ 18° d'inclinaison, écran vers le haut ou vers le bas)
+    private static final float FLAT_THRESHOLD = 9.3f;
 
     private final Random random = new Random();
 
@@ -100,19 +104,19 @@ public class GameActivity extends AppCompatActivity {
     private ImageView crosshair;
     private boolean isAimingAtHead = false;
 
-    //lecteur de musique
-    private MediaPlayer mediaPlayer;
+    // Accéléromètre : met le jeu en pause quand le téléphone est posé à plat
+    private SensorManager sensorManager;
+    private Sensor accelerometer;
+    // false tant que le téléphone n'a pas été relevé : évite de remettre en pause dès le retour en jeu
+    private boolean pauseArmed = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.game_activity);
-        //chargement du fichier
-        mediaPlayer = MediaPlayer.create(this, R.raw.music_game);
-        //loop la musique si elle existe
-        if(mediaPlayer != null){
-            mediaPlayer.setLooping(true);
-        }
+
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
 
         crosshair = findViewById(R.id.crosshair);
         crosshair.setImageResource(R.drawable.crosshairg);
@@ -156,7 +160,9 @@ public class GameActivity extends AppCompatActivity {
                         followModelAnimation();
 
                         // Fait tourner le pivot (et donc toutes les têtes) autour de l'axe vertical
-                        orbitAngle = (orbitAngle + ORBIT_SPEED * frameTime.getDeltaSeconds()) % 360f;
+                        // dt limité : après une pause, la première frame ne doit pas faire "sauter" les têtes
+                        float dt = Math.min(frameTime.getDeltaSeconds(), 0.1f);
+                        orbitAngle = (orbitAngle + ORBIT_SPEED * dt) % 360f;
                         pivotNode.setLocalRotation(Quaternion.axisAngle(Vector3.up(), orbitAngle));
                         return;
                     }
@@ -425,36 +431,47 @@ public class GameActivity extends AppCompatActivity {
             }
         }
     }
-    //lance la musique quand ecran est actif
+    // Lance (ou reprend) la musique via MusicService quand l'écran du jeu est actif
     @Override
     public void onResume(){
         super.onResume();
-        if(mediaPlayer != null){
-            //lit le volume enregistre dans Parametres
-            SharedPreferences preferences =getSharedPreferences("audio",MODE_PRIVATE);
-            int volumeEnregistre = preferences.getInt("volume_musique",100);
-            //convertit val du curseur vers volume du mediaPlayer
-            float volume = volumeEnregistre/100f;
-            mediaPlayer.setVolume(volume,volume);
+        startService(new Intent(this, MusicService.class).setAction(MusicService.ACTION_PLAY));
 
-            mediaPlayer.start();
+        // Écoute l'accéléromètre seulement quand le jeu est visible (économise la batterie)
+        pauseArmed = false;
+        if (accelerometer != null) {
+            sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
         }
     }
-    // met pause quand l'ecran du jeu n'est plus au premier plan
+    // Met la musique en pause quand l'écran du jeu n'est plus au premier plan
     @Override
     public void onPause(){
         super.onPause();
-        if(mediaPlayer != null && mediaPlayer.isPlaying()){
-            mediaPlayer.pause();
+        startService(new Intent(this, MusicService.class).setAction(MusicService.ACTION_PAUSE));
+        sensorManager.unregisterListener(this);
+    }
+
+    /** Appelé à chaque nouvelle mesure de l'accéléromètre (values[2] = axe Z, perpendiculaire à l'écran). */
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        boolean aPlat = Math.abs(event.values[2]) > FLAT_THRESHOLD;
+
+        if (!aPlat) {
+            pauseArmed = true; // le téléphone est relevé : la prochaine mise à plat mettra en pause
+        } else if (pauseArmed) {
+            pauseArmed = false;
+            startActivity(new Intent(this, PauseActivity.class));
         }
     }
-    //release les ressources du lecteur quand Android detruit l'ecran du jeu
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        // Rien à faire
+    }
+    // Arrête le service (et libère le lecteur) quand la partie est fermée
     @Override
     protected void onDestroy(){
-        if(mediaPlayer != null){
-            mediaPlayer.release();
-            mediaPlayer = null;
-        }
+        stopService(new Intent(this, MusicService.class));
         super.onDestroy();
     }
 }

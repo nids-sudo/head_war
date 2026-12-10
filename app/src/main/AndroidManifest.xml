@@ -41,9 +41,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Jeu bloqué en portrait : une rotation recréerait l'activité et effacerait la partie -->
         <activity
             android:name=".GameActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".ParametreActivity"
             android:exported="false" />
@@ -52,6 +54,14 @@
             android:exported="false" />
         <activity
             android:name=".SelfieActivity"
+            android:exported="false" />
+        <activity
+            android:name=".PauseActivity"
+            android:exported="false" />
+
+        <!-- Service en arrière-plan qui joue la musique du jeu -->
+        <service
+            android:name=".MusicService"
             android:exported="false" />
     </application>
 

@@ -14,4 +14,6 @@
     <string name="photo_validee">Photo validée</string>
     <string name="selfie_enregistre">Selfie enregistré</string>
     <string name="selfie_erreur">Erreur lors de la prise de photo</string>
+    <string name="pause_titre">PAUSE</string>
+    <string name="btn_reprendre">Reprendre</string>
 </resources>
