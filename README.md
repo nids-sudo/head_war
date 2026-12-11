@@ -6,8 +6,8 @@ Projet de Mobile Computing : jeu Android en réalité augmentée.
 
 | Nom | Adresse e-mail |
 |---|---|
-| _à compléter_ | _à compléter_ |
-| _à compléter_ | _à compléter_ |
+| OUARDANI Nidhal | nidhal.ouardani@etu.cyu.fr |
+| BOUGHATF Bilal | bilal.boughatf@etu.cyu.fr |
 
 ---
 
@@ -16,12 +16,14 @@ Projet de Mobile Computing : jeu Android en réalité augmentée.
 **HEAD WAR** est un jeu de tir en réalité augmentée (ARCore + Sceneform).
 
 1. Le joueur choisit des photos dans sa galerie, ou prend un selfie. Chaque photo est découpée à la forme de la visière d'un casque 3D.
-2. Il lance la partie. Des casques 3D animés, avec les visages choisis, apparaissent autour de lui dans la pièce : entre 2,5 et 3,5 m de lui, et à au moins 1 m du sol.
+2. Il lance la partie. Des casques 3D animés, avec les visages choisis, apparaissent autour de lui.
 3. Les casques tournent lentement autour du joueur. Il vise avec le viseur au centre de l'écran et touche l'écran pour tirer.
 4. Chaque tir réussi enlève 10 points de vie (barre de vie au-dessus de chaque casque). À 0 point de vie, le casque est détruit.
 5. Poser le téléphone à plat met le jeu en pause.
 
 Une musique de fond est jouée pendant la partie, avec un volume réglable dans les paramètres.
+
+Pour le bon fonctionnement d'AR Core il est préférable de jouer au jeu dans un environnement plat et sans obstacles pour faciliter la détection de l'entourage et la sécurité de l'utilisateur.
 
 ## 2. Activités
 
@@ -135,7 +137,7 @@ Configuration : `minSdk` 30, `targetSdk` 37, Java 11.
 
 ## 11. Code réutilisé et références
 
-Moins de 50 % du code vient de sources extérieures. Les parties inspirées ou adaptées viennent de :
+Moins de 50 % du code provient de sources externes. Les parties inspirées ou adaptées viennent de :
 
 - ARCore, placement d'ancres : https://developers.google.com/ar/develop/java/quickstart
 - Sceneform (version maintenue), `ArFragment`, `ModelRenderable`, `ViewRenderable` et animations : https://github.com/SceneView/sceneform-android
@@ -143,11 +145,12 @@ Moins de 50 % du code vient de sources extérieures. Les parties inspirées ou a
 - Capteurs de mouvement (`SensorManager`) : https://developer.android.com/develop/sensors-and-location/sensors/sensors_motion
 - Services : https://developer.android.com/develop/background-work/services
 - MediaStore, lecture de la galerie : https://developer.android.com/training/data-storage/shared/media
-- _à compléter : sources des extraits de code récupérés ailleurs (découpe des photos, raycast et hitbox, barres de vie…)_
-- _à compléter : origine du modèle `tete.glb` et de la musique `music_game.wav`_
+- Généré par IA : Découpe et collage des photos sur le modèle 3d
+- Généré par IA : origine du modèle `tete.glb` et de la musique `music_game.wav`_
 
 ## 12. Lancer le projet
 
-1. Ouvrir le projet dans Android Studio.
-2. Brancher un téléphone **compatible ARCore** (Android 11 minimum), avec les services Google Play pour la RA installés.
-3. Lancer la configuration `app`.
+1. Télécharger le fichier head_war.apk
+2. Lancer l'installation en passant la vérification de Google Play Protect.
+3. Lancer l'application lorsqu'elle est installée.
+4. Pour le bon fonctionnement d'AR Core il est préférable de jouer au jeu dans un environnement plat et sans obstacles pour faciliter la détection de l'entourage et la sécurité de l'utilisateur.
