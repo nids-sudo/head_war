@@ -146,7 +146,8 @@ Moins de 50 % du code provient de sources externes. Les parties inspirées ou ad
 - Services : https://developer.android.com/develop/background-work/services
 - MediaStore, lecture de la galerie : https://developer.android.com/training/data-storage/shared/media
 - Généré par IA : Découpe et collage des photos sur le modèle 3d
-- Généré par IA : origine du modèle `tete.glb` et de la musique `music_game.wav`_
+- Généré par IA : origine du modèle `tete.glb`
+- musique et sfx par ovani sound
 
 ## 12. Lancer le projet
 
