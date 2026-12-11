@@ -43,8 +43,8 @@ import java.util.Set;
 public class PhotoActivity extends AppCompatActivity {
 
     // Taille du visage découpé = proportions de la visière noire de tete.glb (1.23 x 1.05 unités)
-    private static final int FACE_W = 480;
-    private static final int FACE_H = 410;
+    private static final int FACE_W = 480; //AI
+    private static final int FACE_H = 410; //AI
 
     // Clé de sauvegarde de la sélection (rotation de l'écran, activité tuée en arrière-plan)
     private static final String KEY_SELECTION = "photos_choisies";
@@ -147,7 +147,7 @@ public class PhotoActivity extends AppCompatActivity {
     }
 
     /** Charge l'image, corrige son orientation EXIF et la découpe à la forme de la visière (FACE_W x FACE_H). */
-    private Bitmap cropUriToVisor(Uri imageUri) {
+    private Bitmap cropUriToVisor(Uri imageUri) { //AI
         try {
             // 1. Lire les dimensions sans charger toute l'image en mémoire
             BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -212,7 +212,7 @@ public class PhotoActivity extends AppCompatActivity {
      * Forme de la visière noire du casque (mesurée sur tete.glb) :
      * haut légèrement bombé avec coins arrondis, côtés droits, bas en U.
      */
-    private static Path visorPath(float w, float h) {
+    private static Path visorPath(float w, float h) { //AI
         Path path = new Path();
         path.moveTo(0f, 0.16f * h);
         path.quadTo(0f, 0.04f * h, 0.08f * w, 0.04f * h);           // coin haut gauche

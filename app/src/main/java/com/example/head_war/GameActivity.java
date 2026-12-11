@@ -80,7 +80,7 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     private static final Vector3 FACE_CENTER = new Vector3(-0.003f, -0.325f, 0.205f);
     private static final float FACE_TILT = 10f;              // inclinaison du visage autour de l'axe X (degrés)
     private static final String MODEL_MESH_NAME = "geometry_0"; // nœud animé dans tete.glb
-    // Téléphone "à plat" : la gravité (9.81 m/s²) est presque entièrement sur l'axe Z de l'écran
+
     // (9.3 = moins d'environ 18° d'inclinaison, écran vers le haut ou vers le bas)
     private static final float FLAT_THRESHOLD = 9.3f;
     // Le téléphone doit rester à plat pendant 2 s avant de mettre en pause (évite les fausses détections)
@@ -117,7 +117,7 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
     private Sensor accelerometer;
     // false tant que le téléphone n'a pas été relevé : évite de remettre en pause dès le retour en jeu
     private boolean pauseArmed = false;
-    // Instant (en ns, horloge du capteur) où le téléphone a été posé à plat, 0 s'il ne l'est pas
+    // Moment où le téléphone a été posé à plat, 0 s'il ne l'est pas
     private long flatSince = 0;
     //Gestion des SFX
     private SoundPool soundPool;
@@ -164,6 +164,9 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
 
         // 2. Placer les têtes autour de l'utilisateur dès que le tracking est prêt
         arFragment.setOnViewCreatedListener(arSceneView -> {
+            // Désactive l'animation de la main qui bouge
+            arFragment.getInstructionsController().setEnabled(false);
+
             // Les plans détectés (sol, tables) n'affichent plus d'ombres
             arSceneView.getPlaneRenderer().setShadowReceiver(false);
 
@@ -378,7 +381,7 @@ public class GameActivity extends AppCompatActivity implements SensorEventListen
      * Colle le visage détouré dans la visière de casqueNode.
      * Attaché à casqueNode pour hériter de son orientation et de son échelle MODEL_SCALE.
      */
-    private void addFaceToCasque(Node casqueNode, RenderableInstance instance, Bitmap faceBitmap) {
+    private void addFaceToCasque(Node casqueNode, RenderableInstance instance, Bitmap faceBitmap) { //AI
         if (faceBitmap == null) return;
 
         ViewRenderable.builder()
